@@ -8,9 +8,9 @@
 	},
 	"id": "david.fps-bypass",
 	"name": "FPS Bypass",
-	"version": "v0.2.0",
+	"version": "v0.3.0",
 	"developer": "david",
-	"description": "Unlocks 120 FPS on iOS",
+	"description": "Unlocks 120 FPS on iOS, with an FPS counter",
 	"dependencies": {
 		"geode.node-ids": ">=v1.23.3"
 	},
@@ -27,7 +27,20 @@
 			"description": "120 matches ProMotion screens. Takes effect on the next menu or level load.",
 			"default": 120,
 			"min": 30,
-			"max": 240
+			"max": 120
+		},
+		"show-counter": {
+			"type": "bool",
+			"name": "Show FPS Counter",
+			"description": "Shows the real number of frames drawn per second.",
+			"default": true
+		},
+		"counter-corner": {
+			"type": "string",
+			"name": "Counter Position",
+			"description": "Which corner of the screen the FPS counter sits in.",
+			"default": "Top Left",
+			"one-of": ["Top Left", "Top Right", "Bottom Left", "Bottom Right"]
 		}
 	}
 }

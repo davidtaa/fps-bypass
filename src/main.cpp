@@ -1,19 +1,21 @@
 // 120 FPS Bypass - a minimal Geode mod for Geometry Dash
 //
-// Two parts:
-// 1. cocos2d-x's animation interval is set to 1/target (default 1/120).
+// Three parts:
+// 1. cocos2d-x's animation interval is set to 1/target (30-120 FPS).
 // 2. On iOS that alone is not enough: cocos2d-x drives frames with a
 //    CADisplayLink and converts the interval to a whole-number
 //    "frameInterval" relative to 60 Hz, so anything faster than 60 is
 //    rounded back to 60. We therefore also set the display link's
 //    preferredFramesPerSecond directly, after cocos has (re)created it.
-//
-// The values are re-applied whenever the main menu or a level opens,
-// because the game can reset them itself.
+// 3. An optional on-screen FPS counter that measures real frame times
+//    (wall clock, not the game's delta time), placed in a chosen corner.
 
 #include <Geode/Geode.hpp>
 #include <Geode/modify/MenuLayer.hpp>
 #include <Geode/modify/PlayLayer.hpp>
+
+#include <chrono>
+#include <cmath>
 
 #ifdef GEODE_IS_IOS
 #include <objc/runtime.h>
@@ -21,6 +23,9 @@
 #endif
 
 using namespace geode::prelude;
+
+static constexpr int64_t kMinFps = 30;
+static constexpr int64_t kMaxFps = 120;
 
 // Result of the last attempt to set the display link, shown on screen.
 static std::string g_linkStatus = "not tried";
@@ -73,7 +78,9 @@ static int64_t targetFps() {
     auto mod = Mod::get();
     if (!mod->getSettingValue<bool>("enabled")) return 60;
     auto target = mod->getSettingValue<int64_t>("target-fps");
-    return target < 30 ? 30 : target;
+    if (target < kMinFps) return kMinFps;
+    if (target > kMaxFps) return kMaxFps;
+    return target;
 }
 
 static void applyFps() {
@@ -89,11 +96,107 @@ static void applyFps() {
     log::info("FPS bypass: target set to {}", target);
 }
 
+// ---------------------------------------------------------------------------
+// FPS counter
+// ---------------------------------------------------------------------------
+
+class FpsCounter : public CCNode {
+    using Clock = std::chrono::steady_clock;
+
+    CCLabelBMFont* m_label = nullptr;
+    Clock::time_point m_windowStart;
+    int m_frames = 0;
+
+public:
+    static FpsCounter* create() {
+        auto ret = new FpsCounter();
+        if (ret->init()) {
+            ret->autorelease();
+            return ret;
+        }
+        delete ret;
+        return nullptr;
+    }
+
+    bool init() override {
+        if (!CCNode::init()) return false;
+
+        m_label = CCLabelBMFont::create("FPS: --", "bigFont.fnt");
+        m_label->setScale(0.4f);
+        m_label->setOpacity(220);
+        this->addChild(m_label);
+
+        this->setZOrder(10000);
+        this->setID("fps-counter"_spr);
+
+        m_windowStart = Clock::now();
+        this->scheduleUpdate();
+        this->refreshLayout();
+        return true;
+    }
+
+    // Called once per rendered frame. We count frames and divide by real
+    // elapsed time, so the number reflects what is actually drawn.
+    void update(float) override {
+        m_frames++;
+
+        auto now = Clock::now();
+        double elapsed = std::chrono::duration<double>(now - m_windowStart).count();
+        if (elapsed < 0.5) return;
+
+        int fps = static_cast<int>(std::lround(m_frames / elapsed));
+        m_label->setString(fmt::format("FPS: {}", fps).c_str());
+
+        m_frames = 0;
+        m_windowStart = now;
+        this->refreshLayout();
+    }
+
+    // Applies the visibility and corner settings.
+    void refreshLayout() {
+        auto mod = Mod::get();
+        this->setVisible(mod->getSettingValue<bool>("show-counter"));
+
+        auto corner = mod->getSettingValue<std::string>("counter-corner");
+        auto win = CCDirector::sharedDirector()->getWinSize();
+
+        // Extra horizontal padding keeps the text clear of the notch and
+        // rounded corners on iPhones held in landscape.
+        const float padX = 30.f;
+        const float padY = 6.f;
+
+        bool left = corner == "Top Left" || corner == "Bottom Left";
+        bool top = corner == "Top Left" || corner == "Top Right";
+
+        m_label->setAnchorPoint({left ? 0.f : 1.f, top ? 1.f : 0.f});
+        this->setPosition({
+            left ? padX : win.width - padX,
+            top ? win.height - padY : padY
+        });
+    }
+};
+
+static void ensureFpsCounter() {
+    static bool created = false;
+    if (created) return;
+    created = true;
+
+    if (auto counter = FpsCounter::create()) {
+        // Keeps the counter on screen across menus and levels.
+        SceneManager::get()->keepAcrossScenes(counter);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Hooks
+// ---------------------------------------------------------------------------
+
 // Apply when the main menu is created (first screen after launch).
 class $modify(FpsMenuLayer, MenuLayer) {
     bool init() {
         if (!MenuLayer::init()) return false;
         applyFps();
+        ensureFpsCounter();
 
         // Show the result once per launch so it can be checked without logs.
         static bool shown = false;
