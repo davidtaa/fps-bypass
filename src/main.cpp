@@ -38,9 +38,10 @@ class $modify(FpsMenuLayer, MenuLayer) {
 };
 
 // Apply again whenever a level starts.
+// In GD 2.2091, PlayLayer::init takes (level, dontCreateObjects).
 class $modify(FpsPlayLayer, PlayLayer) {
-    bool init(GJGameLevel* level, bool useReplay, bool dontCreateObjects) {
-        if (!PlayLayer::init(level, useReplay, dontCreateObjects)) return false;
+    bool init(GJGameLevel* level, bool dontCreateObjects) {
+        if (!PlayLayer::init(level, dontCreateObjects)) return false;
         applyFps();
         return true;
     }
