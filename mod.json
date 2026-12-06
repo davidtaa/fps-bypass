@@ -1,0 +1,33 @@
+{
+	"geode": "6.1.0",
+	"gd": {
+		"win": "2.2091",
+		"android": "2.2091",
+		"mac": "2.2091",
+		"ios": "2.2091"
+	},
+	"id": "david.fps-bypass",
+	"name": "FPS Bypass",
+	"version": "v0.1.0",
+	"developer": "david",
+	"description": "Unlocks 120 FPS on iOS",
+	"dependencies": {
+		"geode.node-ids": ">=v1.23.3"
+	},
+	"settings": {
+		"enabled": {
+			"type": "bool",
+			"name": "Enable FPS Bypass",
+			"description": "Unlock the frame rate above 60.",
+			"default": true
+		},
+		"target-fps": {
+			"type": "int",
+			"name": "Target FPS",
+			"description": "120 matches ProMotion screens. Takes effect on the next menu or level load.",
+			"default": 120,
+			"min": 30,
+			"max": 240
+		}
+	}
+}
