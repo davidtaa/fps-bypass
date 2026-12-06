@@ -13,6 +13,7 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/MenuLayer.hpp>
 #include <Geode/modify/PlayLayer.hpp>
+#include <Geode/ui/OverlayManager.hpp>
 
 #include <chrono>
 #include <cmath>
@@ -182,8 +183,9 @@ static void ensureFpsCounter() {
     created = true;
 
     if (auto counter = FpsCounter::create()) {
-        // Keeps the counter on screen across menus and levels.
-        SceneManager::get()->keepAcrossScenes(counter);
+        // OverlayManager (Geode v6) is drawn above every scene, so the
+        // counter stays on screen across menus and levels.
+        OverlayManager::get()->addChild(counter);
     }
 }
 
