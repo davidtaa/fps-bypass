@@ -8,7 +8,7 @@
 	},
 	"id": "david.fps-bypass",
 	"name": "FPS Bypass",
-	"version": "v0.3.0",
+	"version": "v0.4.0",
 	"developer": "david",
 	"description": "Unlocks 120 FPS on iOS, with an FPS counter",
 	"dependencies": {

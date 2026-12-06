@@ -64,20 +64,35 @@ static void setDisplayLinkFps(int fps) {
         return;
     }
 
+    // iOS 15+: preferredFrameRateRange is the API ProMotion actually honours.
+    // CAFrameRateRange is { float minimum, maximum, preferred }.
+    struct FrameRateRange { float minimum, maximum, preferred; };
+    SEL rangeSel = sel_registerName("setPreferredFrameRateRange:");
+    bool hasRange = reinterpret_cast<bool (*)(id, SEL, SEL)>(objc_msgSend)(
+        link, sel_registerName("respondsToSelector:"), rangeSel);
+    if (hasRange) {
+        float f = static_cast<float>(fps);
+        FrameRateRange range{ f > 80.f ? 80.f : f, f, f };
+        reinterpret_cast<void (*)(id, SEL, FrameRateRange)>(objc_msgSend)(link, rangeSel, range);
+    }
+
     reinterpret_cast<void (*)(id, SEL, long)>(objc_msgSend)(
         link, sel_registerName("setPreferredFramesPerSecond:"), static_cast<long>(fps));
 
     long now = reinterpret_cast<long (*)(id, SEL)>(objc_msgSend)(
         link, sel_registerName("preferredFramesPerSecond"));
 
-    g_linkStatus = fmt::format("display link set to {}", now);
+    g_linkStatus = fmt::format("display link set to {}{}", now, hasRange ? ", range" : "");
     log::info("FPS bypass: {}", g_linkStatus);
 }
 #endif
 
+static bool bypassEnabled() {
+    return Mod::get()->getSettingValue<bool>("enabled");
+}
+
 static int64_t targetFps() {
     auto mod = Mod::get();
-    if (!mod->getSettingValue<bool>("enabled")) return 60;
     auto target = mod->getSettingValue<int64_t>("target-fps");
     if (target < kMinFps) return kMinFps;
     if (target > kMaxFps) return kMaxFps;
@@ -85,6 +100,13 @@ static int64_t targetFps() {
 }
 
 static void applyFps() {
+    // When disabled, leave the frame rate completely alone, so the launcher's
+    // own 120 Hz option (or the game's defaults) can be tested on their own.
+    if (!bypassEnabled()) {
+        g_linkStatus = "bypass off, not touching frame rate";
+        return;
+    }
+
     auto target = targetFps();
 
     CCDirector::sharedDirector()->setAnimationInterval(1.0 / static_cast<double>(target));
@@ -205,7 +227,7 @@ class $modify(FpsMenuLayer, MenuLayer) {
         if (!shown) {
             shown = true;
             Notification::create(
-                fmt::format("FPS Bypass: {} ({})", targetFps(), g_linkStatus),
+                fmt::format("FPS Bypass: {} ({})", bypassEnabled() ? targetFps() : 0, g_linkStatus),
                 NotificationIcon::Info
             )->show();
         }
